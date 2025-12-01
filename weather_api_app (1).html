@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Weather Search</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { transition: background-image 0.5s ease-in-out, background-color 0.5s ease-in-out; background-size: cover; background-position: center; background-color: #1e293b; }
+    .glass-card { backdrop-filter: blur(10px); background-color: rgba(255, 255, 255, 0.2); border-radius: 15px; padding: 20px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+    .input-glass { backdrop-filter: blur(5px); background-color: rgba(255,255,255,0.2); padding: 15px 20px; border-radius: 9999px; font-size: 1rem; width: 100%; }
+    .button-glass { display: none; }
+    #search-container { width: 100%; max-width: 600px; margin-bottom: 40px; }
+    .content-container { width: 100%; max-width: 1200px; padding: 20px; display: flex; flex-direction: column; align-items: center; gap: 40px; }
+    .ads-space { width: 100%; max-width: 1200px; height: 100px; background-color: rgba(255,255,255,0.2); border-radius: 15px; display: flex; align-items: center; justify-content: center; color: #fff; font-size: 1.2rem; text-shadow: 0 1px 2px rgba(0,0,0,0.5); margin: 20px 0; }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-start min-h-screen py-10 bg-gray-800">
+
+  <!-- Google-style Search -->
+  <div id="search-container" class="flex justify-center">
+    <input type="text" id="city" placeholder="Search city weather..." class="input-glass" onkeypress="if(event.key==='Enter'){getWeather();}" />
+  </div>
+
+  <div class="content-container">
+    <!-- Ad Space Top -->
+    <div class="ads-space">Ad Space</div>
+
+    <div id="result" class="w-full max-w-md glass-card text-center"></div>
+
+    <!-- Top Locations Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 px-4 w-full max-w-5xl"></div>
+
+    <!-- Ad Space Bottom -->
+    <div class="ads-space">Ad Space</div>
+  </div>
+
+  <script>
+    const apiKey = 'e60b71d03047451e8fd80739252411';
+    const locations = [
+      {name: 'New York', wallpaper: 'https://media.desenio.com/site_images/68598ecba9ff5c24497a4e82_921284359_11329-8.jpg'},
+      {name: 'London', wallpaper: 'https://images.unsplash.com/photo-1509021436665-8f07dbf5bf1d?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=80&w=1920&h=1080'},
+      {name: 'Tokyo', wallpaper: 'https://images.unsplash.com/photo-1564501044632-f95b6a7d0f5b?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=80&w=1920&h=1080'},
+      {name: 'Paris', wallpaper: 'https://images.unsplash.com/photo-1502602898657-3e91760cbb34?crop=entropy&cs=tinysrgb&fit=crop&fm=jpg&q=80&w=1920&h=1080'},
+      {name: 'Sydney', wallpaper: 'https://media.cnn.com/api/v1/images/stellar/prod/170220102107-sydney-habour.jpg?q=x_4,y_209,h_2351,w_4178,c_crop/h_653,w_1160/f_avif'},
+      {name: 'Dubai', wallpaper: 'https://etimg.etb2bimg.com/photo/87053505.cms'}
+    ];
+
+    const grid = document.querySelector('.grid');
+
+    async function createCard(location){
+      const card = document.createElement('div');
+      card.className = 'glass-card cursor-pointer hover:scale-105 transition transform text-center';
+      card.innerHTML = `<h3 class='text-xl font-bold mb-2'>${location.name}</h3><p>Loading...</p>`;
+      grid.appendChild(card);
+
+      try {
+        const res = await fetch(`https://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${location.name}`);
+        const data = await res.json();
+
+        if(data && data.current){
+          card.innerHTML = `
+            <h3 class='text-xl font-bold mb-2'>${data.location.name}</h3>
+            <p class='text-lg mb-1'>${data.current.temp_c}°C</p>
+            <p class='text-md mb-2'>${data.current.condition.text}</p>
+            <img src='${data.current.condition.icon}' class='mx-auto'>
+          `;
+        }
+      } catch(err) {
+        card.innerHTML = `<p>Error loading weather</p>`;
+      }
+
+      card.addEventListener('click', () => {
+        document.getElementById('city').value = location.name;
+        getWeather();
+        document.body.style.backgroundImage = `url('${location.wallpaper}')`;
+      });
+    }
+
+    locations.forEach(loc => createCard(loc));
+
+    async function getWeather(){
+        const city = document.getElementById('city').value;
+        if(!city) return;
+        try {
+          const res = await fetch(`https://api.weatherapi.com/v1/current.json?key=${apiKey}&q=${city}`);
+          const data = await res.json();
+          const resultDiv = document.getElementById('result');
+          if(data.error){ resultDiv.innerHTML = `<p class='text-red-500 mt-4'>${data.error.message}</p>`; document.body.style.backgroundImage = ''; return; }
+          resultDiv.innerHTML = `
+            <h3 class='text-xl font-bold mt-4'>${data.location.name}, ${data.location.country}</h3>
+            <p class='text-lg mt-2'>Temperature: <span class='font-semibold'>${data.current.temp_c}°C</span></p>
+            <p class='text-lg mt-1'>Condition: <span class='font-semibold'>${data.current.condition.text}</span></p>
+            <img class='mx-auto mt-2' src='${data.current.condition.icon}'>
+          `;
+
+          const locObj = locations.find(l => l.name.toLowerCase() === city.toLowerCase());
+          if(locObj){
+            document.body.style.backgroundImage = `url('${locObj.wallpaper}')`;
+          } else {
+            document.body.style.backgroundImage = '';
+          }
+        } catch(err) {
+          console.error(err);
+        }
+    }
+  </script>
+</body>
+</html>
